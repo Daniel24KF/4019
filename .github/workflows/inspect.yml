@@ -15,6 +15,7 @@ jobs:
       - name: Download archive
         shell: bash
         run: |
+          set +e
           set -o pipefail
           python3 scripts/download_mediafire.py "$RUNNER_TEMP/game.rar" 2>&1 | tee "$RUNNER_TEMP/download.log"
           status=${PIPESTATUS[0]}
