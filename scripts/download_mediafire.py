@@ -2,6 +2,7 @@
 """Download the requested MediaFire archive to the runner with bounded size."""
 import html.parser
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -38,15 +39,22 @@ def main():
         raise SystemExit('Usage: download_mediafire.py OUTPUT.rar')
     opener = urllib.request.build_opener(SafeRedirect())
     opener.addheaders = [('User-Agent', 'Mozilla/5.0')]
-    with opener.open(PAGE, timeout=60) as response:
-        page = response.read(2 * 1024 * 1024).decode('utf-8', 'replace')
+    try:
+        with opener.open(PAGE, timeout=60) as response:
+            page = response.read(2 * 1024 * 1024).decode('utf-8', 'replace')
+    except urllib.error.HTTPError as exc:
+        raise SystemExit('MediaFire page request failed: HTTP {}'.format(exc.code))
     parser = DownloadLink()
     parser.feed(page)
     url = urllib.parse.urljoin(PAGE, parser.url or '')
     if not parser.url or not mediafire_url(url):
         raise SystemExit('No supported MediaFire download link found. The page may require an interactive download.')
     print('Download link found; downloading archive (8 GiB maximum).', flush=True)
-    with opener.open(url, timeout=120) as response, open(sys.argv[1], 'wb') as out:
+    try:
+        response = opener.open(url, timeout=120)
+    except urllib.error.HTTPError as exc:
+        raise SystemExit('MediaFire file request failed: HTTP {}'.format(exc.code))
+    with response, open(sys.argv[1], 'wb') as out:
         content_type = response.headers.get('Content-Type', '')
         if 'text/html' in content_type.lower():
             raise SystemExit('MediaFire returned HTML instead of an archive.')
