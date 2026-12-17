@@ -1,0 +1,37 @@
+name: Inspect game files
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/8e4ea929-4019
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download archive
+        run: python3 scripts/download_mediafire.py "$RUNNER_TEMP/game.rar"
+      - name: Check archive size and extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v 7z || { echo '7z is not installed on this runner'; exit 1; }
+          python3 scripts/check_archive_size.py "$RUNNER_TEMP/game.rar"
+          mkdir -p "$RUNNER_TEMP/game"
+          7z x -y -bd -bso0 -bsp0 -o"$RUNNER_TEMP/game" -- "$RUNNER_TEMP/game.rar"
+      - name: Inspect without running game
+        run: python3 scripts/inspect_ravenfield.py "$RUNNER_TEMP/game" | tee inspection-report.txt
+      - name: Upload inspection report only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inspection-report
+          path: inspection-report.txt
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Delete downloaded game files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/game" "$RUNNER_TEMP/game.rar"
